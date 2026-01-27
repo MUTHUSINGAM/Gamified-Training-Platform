@@ -1,0 +1,2 @@
+# System packages (if needed)
+# This file is optional - Streamlit Cloud handles most dependencies automatically

@@ -4,8 +4,21 @@ import streamlit as st
 import speech_recognition as sr
 import wikipedia
 import random
-import pyttsx3
 import threading
+import os
+
+# Try to import pyttsx3, but make it optional for cloud deployment
+try:
+    import pyttsx3
+    PYTTSX3_AVAILABLE = True
+except ImportError:
+    PYTTSX3_AVAILABLE = False
+    try:
+        from gtts import gTTS
+        import tempfile
+        GTTTS_AVAILABLE = True
+    except ImportError:
+        GTTTS_AVAILABLE = False
 
 # Download necessary NLTK data once and cache it to avoid repeated slow downloads
 @st.cache_resource
@@ -15,24 +28,41 @@ def ensure_nltk():
         try:
             nltk.data.find(path)
         except LookupError:
-            nltk.download(pkg)
+            nltk.download(pkg, quiet=True)
     return True
 
 ensure_nltk()
 
-# Initialize the Text-to-Speech (TTS) engine
-engine = pyttsx3.init()
-engine.setProperty('rate', 150)  # Adjust speech speed
-engine.setProperty('volume', 1)  # Set volume
+# Initialize the Text-to-Speech (TTS) engine (if available)
+engine = None
+if PYTTSX3_AVAILABLE:
+    try:
+        engine = pyttsx3.init()
+        engine.setProperty('rate', 150)  # Adjust speech speed
+        engine.setProperty('volume', 1)  # Set volume
+    except Exception:
+        engine = None
 
-# ✅ Function to pronounce the current sentence in a separate thread
+# ✅ Function to pronounce the current sentence
 def pronounce_current_sentence(sentence):
-    def speak():
-        engine.say(sentence)
-        engine.runAndWait()
-    
-    tts_thread = threading.Thread(target=speak)
-    tts_thread.start()
+    if PYTTSX3_AVAILABLE and engine:
+        def speak():
+            try:
+                engine.say(sentence)
+                engine.runAndWait()
+            except Exception:
+                st.warning("⚠️ Text-to-speech not available in this environment.")
+    elif GTTTS_AVAILABLE:
+        try:
+            tts = gTTS(text=sentence, lang='en', slow=False)
+            with tempfile.NamedTemporaryFile(delete=False, suffix='.mp3') as tmp_file:
+                tts.save(tmp_file.name)
+                st.audio(tmp_file.name, format='audio/mp3')
+                os.unlink(tmp_file.name)
+        except Exception as e:
+            st.warning(f"⚠️ Could not generate audio: {str(e)}")
+    else:
+        st.info("🔊 Audio playback not available. Please read the sentence aloud.")
 
 # ✅ Function to fetch random sentences from Wikipedia
 def get_random_sentences(num_sentences):
