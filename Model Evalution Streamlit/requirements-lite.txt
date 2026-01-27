@@ -1,0 +1,15 @@
+# Lighter version for Streamlit Cloud if main requirements.txt fails
+# Use this if you get installation errors
+
+streamlit>=1.28.0
+requests>=2.31.0
+SpeechRecognition>=3.10.0
+sentence-transformers>=2.2.0
+--index-url https://download.pytorch.org/whl/cpu
+torch>=2.0.0,<2.2.0
+numpy>=1.24.0,<2.0.0
+nltk>=3.8.0
+wikipedia>=1.4.0
+wikipedia-api>=0.6.0
+textblob>=0.17.1
+gtts>=2.4.0
