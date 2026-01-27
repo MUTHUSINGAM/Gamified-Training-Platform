@@ -5,24 +5,43 @@ import string
 import wikipediaapi
 from sentence_transformers import SentenceTransformer, util
 
-# ✅ Download NLTK data
-nltk.download('stopwords')
-nltk.download('punkt')
+# ✅ Download NLTK data only once and cache to avoid slow startup
+@st.cache_resource
+def ensure_nltk():
+    resources = [
+        ("corpora/stopwords", "stopwords"),
+        ("tokenizers/punkt", "punkt"),
+    ]
+    for path, pkg in resources:
+        try:
+            nltk.data.find(path)
+        except LookupError:
+            nltk.download(pkg)
+    return True
+
+
+ensure_nltk()
+
 
 # ✅ Load Sentence-BERT model for answer similarity checking
 @st.cache_resource
 def load_model():
-    return SentenceTransformer('paraphrase-MiniLM-L6-v2')
+    return SentenceTransformer("paraphrase-MiniLM-L6-v2")
+
 
 bert_model = load_model()
 
-# ✅ Function to fetch a summary from Wikipedia
-def fetch_wikipedia_summary(topic):
-    wiki_wiki = wikipediaapi.Wikipedia(
-        language='en',
-        user_agent="SpeechPracticeApp/1.0 (muthusingam539@gmail.com)"
+
+@st.cache_resource
+def get_wiki_client():
+    return wikipediaapi.Wikipedia(
+        language="en",
+        user_agent="SpeechPracticeApp/1.0 (muthusingam539@gmail.com)",
     )
 
+# ✅ Function to fetch a summary from Wikipedia
+def fetch_wikipedia_summary(topic):
+    wiki_wiki = get_wiki_client()
     page = wiki_wiki.page(topic)
     if page.exists():
         return page.summary

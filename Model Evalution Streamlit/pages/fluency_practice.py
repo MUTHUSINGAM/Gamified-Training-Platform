@@ -7,8 +7,18 @@ import random
 import pyttsx3
 import threading
 
-# Download necessary NLTK data
-nltk.download('punkt')
+# Download necessary NLTK data once and cache it to avoid repeated slow downloads
+@st.cache_resource
+def ensure_nltk():
+    resources = [("tokenizers/punkt", "punkt")]
+    for path, pkg in resources:
+        try:
+            nltk.data.find(path)
+        except LookupError:
+            nltk.download(pkg)
+    return True
+
+ensure_nltk()
 
 # Initialize the Text-to-Speech (TTS) engine
 engine = pyttsx3.init()

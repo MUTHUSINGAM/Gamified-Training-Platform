@@ -8,18 +8,30 @@ from sentence_transformers import SentenceTransformer, util
 # ✅ Cache the model to improve performance
 @st.cache_resource
 def load_model():
-    return SentenceTransformer('paraphrase-MiniLM-L6-v2')
+    return SentenceTransformer("paraphrase-MiniLM-L6-v2")
+
 
 bert_model = load_model()
 
-# ✅ Function to fetch a synonym question
+
+# ✅ Function to fetch a synonym question (network-efficient)
 def get_datamuse_synonym_question():
+    """
+    Fetch a synonym question from the Datamuse API.
+    Tuned to use fewer, faster network calls so the app feels more responsive.
+    """
     base_url = "https://api.datamuse.com/words"
-    max_attempts = 10
+    max_attempts = 5  # lower attempts to avoid long blocking loops
 
     for _ in range(max_attempts):
         letter = random.choice(string.ascii_lowercase)
-        resp = requests.get(base_url, params={"sp": f"{letter}*", "max": 50}, timeout=10)
+        try:
+            resp = requests.get(
+                base_url, params={"sp": f"{letter}*", "max": 20}, timeout=5
+            )
+        except requests.RequestException:
+            continue
+
         if resp.status_code != 200:
             continue
         words_data = resp.json()
@@ -27,37 +39,51 @@ def get_datamuse_synonym_question():
             continue
         word = random.choice(words_data)["word"]
 
-        syn_resp = requests.get(base_url, params={"rel_syn": word, "max": 10}, timeout=10)
+        try:
+            syn_resp = requests.get(
+                base_url, params={"rel_syn": word, "max": 5}, timeout=5
+            )
+        except requests.RequestException:
+            continue
+
         if syn_resp.status_code != 200:
             continue
         syn_data = syn_resp.json()
         if syn_data:
             synonym = random.choice(syn_data)["word"]
-            return {"question": f"What is another word for '{word}'?", "answer": synonym.lower()}
+            return {
+                "question": f"What is another word for '{word}'?",
+                "answer": synonym.lower(),
+            }
     return None
 
 # ✅ Function to get multiple questions
 def get_synonym_questions(amount=5):
     questions = []
     attempts = 0
-    while len(questions) < amount and attempts < amount * 5:
+    max_total_attempts = max(amount * 3, amount + 2)
+
+    while len(questions) < amount and attempts < max_total_attempts:
         q = get_datamuse_synonym_question()
         if q:
             questions.append(q)
         attempts += 1
-    return questions if len(questions) >= amount else None
+    return questions if questions else None
 
 # ✅ Function to recognize speech input with improved accuracy
 def recognize_speech():
     recognizer = sr.Recognizer()
-    with sr.Microphone() as source:
-        st.info("🎤 Listening... Please speak your answer.")
-        recognizer.adjust_for_ambient_noise(source, duration=0.5)  # ✅ Adjust noise settings
-        try:
-            audio = recognizer.listen(source, timeout=3, phrase_time_limit=3)  # ✅ Reduced timeout for faster response
+    try:
+        with sr.Microphone() as source:
+            st.info("🎤 Listening... Please speak your answer.")
+            recognizer.adjust_for_ambient_noise(source, duration=0.5)
+            audio = recognizer.listen(
+                source, timeout=3, phrase_time_limit=3
+            )  # short limits for responsiveness
             return recognizer.recognize_google(audio).lower()
-        except (sr.WaitTimeoutError, sr.UnknownValueError, sr.RequestError):
-            return None
+    except (sr.WaitTimeoutError, sr.UnknownValueError, sr.RequestError, OSError):
+        # OSError will be raised on platforms where microphone is not available
+        return None
 
 # ✅ Function to check answer relevance using Sentence-BERT
 def check_answer_relevance(user_answer, correct_answer):
@@ -134,10 +160,11 @@ if not st.session_state.quiz_started:
 elif st.session_state.current_question < len(st.session_state.questions):
     q = st.session_state.questions[st.session_state.current_question]
     st.subheader(f"🔹 Question {st.session_state.current_question + 1}:")
-    st.write(q['question'])
+    st.write(q["question"])
 
-    # ✅ Automatically enable microphone & process answer
-    process_answer()
+    # ✅ Explicit button to answer – avoids auto-blocking on microphone
+    if st.button("🎤 Answer with your voice"):
+        process_answer()
 
 elif st.session_state.current_question == len(st.session_state.questions):
     st.success(f"🎉 Quiz Completed! Your Final Score: {st.session_state.total_score} / {len(st.session_state.questions) * 15}")

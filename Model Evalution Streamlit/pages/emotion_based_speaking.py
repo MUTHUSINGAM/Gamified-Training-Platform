@@ -1,19 +1,10 @@
 import streamlit as st
 import speech_recognition as sr
 from textblob import TextBlob
-import nltk
 import random
 import time
 from gtts import gTTS
 import os
-
-# Ensure NLTK data is downloaded
-nltk.download('punkt')
-nltk.download('gutenberg')
-
-# Load dataset from NLTK
-from nltk.corpus import gutenberg
-words = list(gutenberg.words('austen-emma.txt'))
 
 # Initialize session state
 if "sentences" not in st.session_state:
@@ -25,11 +16,42 @@ if "current_sentence" not in st.session_state:
 if "last_pronounced" not in st.session_state:
     st.session_state.last_pronounced = ""
 
-# Function to generate a dynamic sentence
+"""
+Sentence generation previously used the NLTK Gutenberg corpus, which is large and
+slow to download on first run (especially on Streamlit Cloud). To keep the
+feature responsive, we generate practice sentences from lightweight templates.
+"""
+
+SUBJECTS = [
+    "The student", "My friend", "A developer", "The teacher",
+    "The scientist", "Our team", "The speaker", "The artist"
+]
+
+VERBS = [
+    "explains", "describes", "discusses", "presents",
+    "shares", "analyzes", "reviews", "introduces"
+]
+
+OBJECTS = [
+    "a new idea", "an interesting story", "a complex problem",
+    "today's topic", "a recent project", "their experience",
+    "an important lesson", "a creative solution"
+]
+
+EXTRAS = [
+    "in great detail", "with confidence", "clearly and slowly",
+    "to the audience", "for the class", "step by step",
+    "using simple language", "with real-life examples"
+]
+
+
 def generate_sentence():
-    sentence_length = random.randint(8, 15)
-    sentence = " ".join(random.sample(words, sentence_length)) + "."
-    return sentence.capitalize()
+    """Generate a dynamic but lightweight practice sentence."""
+    subject = random.choice(SUBJECTS)
+    verb = random.choice(VERBS)
+    obj = random.choice(OBJECTS)
+    extra = random.choice(EXTRAS)
+    return f"{subject} {verb} {obj} {extra}."
 
 # Function to determine emotion
 def detect_emotion(sentence):
